@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Calculadora de Derivadas - Paso a Paso</title>
+  <style>
+    body {
+      background-color: #e0f7f9;
+      font-family: Arial, sans-serif;
+      color: #004d4d;
+      padding: 20px;
+    }
+    h1 {
+      text-align: center;
+      color: #007d8a;
+    }
+    #calculator {
+      background-color: #b2ebf2;
+      padding: 20px;
+      border-radius: 12px;
+      max-width: 800px;
+      margin: auto;
+    }
+    label, input, button {
+      display: block;
+      width: 100%;
+      margin: 10px 0;
+      font-size: 1rem;
+    }
+    button {
+      background-color: #007d8a;
+      color: white;
+      border: none;
+      padding: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    #steps, #shortSteps, #result, #limitResult, #plot, #table {
+      background: #e0f7f9;
+      border-radius: 8px;
+      padding: 15px;
+      margin-top: 20px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      border: 1px solid #0097a7;
+      padding: 8px;
+      text-align: center;
+    }
+    canvas {
+      max-width: 100%;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/11.5.0/math.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <h1>Calculadora de Derivadas (Paso a Paso)</h1>
+  <div id="calculator">
+    <label for="functionInput">Ingresa la función (por ejemplo: (3*x^2 + 1)/(x - 4)):</label>
+    <input type="text" id="functionInput" placeholder="Escribe tu función aquí">
+    <button id="calcButton">Calcular derivada</button>
+
+    <div id="shortSteps"></div>
+    <div id="steps"></div>
+    <div id="result"></div>
+    <div id="limitResult"></div>
+    <div id="table"></div>
+    <div id="plot">
+      <canvas id="graphCanvas"></canvas>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById('calcButton').addEventListener('click', function resolverDerivada() {
+      const expr = document.getElementById('functionInput').value;
+      try {
+        const node = math.parse(expr);
+        const simplified = math.simplify(node);
+        const derivative = math.derivative(expr, 'x').toString();
+
+        const shortStepsEl = document.getElementById('shortSteps');
+        const stepsEl = document.getElementById('steps');
+        const resultEl = document.getElementById('result');
+        const tableEl = document.getElementById('table');
+        const limitEl = document.getElementById('limitResult');
+        const plotEl = document.getElementById('graphCanvas');
+
+        shortStepsEl.innerHTML = '<h3>Proceso corto:</h3>';
+        shortStepsEl.innerHTML += `<p>f'(x) = ${derivative}</p>`;
+
+        stepsEl.innerHTML = '<h3>Procedimiento largo paso a paso (con valores numéricos):</h3>';
+        const compiledOriginal = math.compile(expr);
+        const compiledDerivative = math.compile(derivative);
+
+        const stepX = 2; // Punto donde se evaluarán los pasos numéricos
+        const fx = compiledOriginal.evaluate({ x: stepX });
+        const dfx = compiledDerivative.evaluate({ x: stepX });
+
+        const steps = [
+          `1. Función original: f(x) = ${expr}`,
+          `2. Reescribimos y simplificamos si es necesario: ${simplified.toString()}`,
+          `3. Derivamos paso a paso la función según la regla adecuada`,
+          `4. Obtenemos la derivada: f'(x) = ${derivative}`,
+          `5. Evaluamos f(${stepX}) = ${fx.toFixed(4)}`,
+          `6. Evaluamos f'(${stepX}) = ${dfx.toFixed(4)}`,
+          `7. f(${stepX}) representa el valor de la función en x = ${stepX}`,
+          `8. f'(${stepX}) representa la pendiente de la tangente en ese punto`
+        ];
+        steps.forEach(step => {
+          const p = document.createElement('p');
+          p.textContent = step;
+          stepsEl.appendChild(p);
+        });
+
+        resultEl.innerHTML = `<h3>Resultado final:</h3><p>f'(x) = ${derivative}</p>`;
+
+        // Límites con simulación paso a paso
+        let limitSteps = '<h3>Procedimiento para calcular límites en x → 0:</h3>';
+        limitSteps += `<p>1. Tomamos valores cercanos a 0 por la izquierda y por la derecha.</p>`;
+        const leftPoints = [-0.1, -0.01, -0.001];
+        const rightPoints = [0.001, 0.01, 0.1];
+
+        limitSteps += '<p>2. Evaluamos por la izquierda:</p>';
+        leftPoints.forEach(x => {
+          try {
+            const val = compiledOriginal.evaluate({x});
+            limitSteps += `<p>f(${x}) = ${val.toFixed(6)}</p>`;
+          } catch {
+            limitSteps += `<p>f(${x}) = indefinido</p>`;
+          }
+        });
+
+        limitSteps += '<p>3. Evaluamos por la derecha:</p>';
+        rightPoints.forEach(x => {
+          try {
+            const val = compiledOriginal.evaluate({x});
+            limitSteps += `<p>f(${x}) = ${val.toFixed(6)}</p>`;
+          } catch {
+            limitSteps += `<p>f(${x}) = indefinido</p>`;
+          }
+        });
+
+        limitSteps += '<p>4. Si los valores se acercan a un mismo número, ese es el límite.</p>';
+        limitEl.innerHTML = limitSteps;
+
+        // Tabla de valores
+        let tableHTML = '<h3>Tabla de valores:</h3><table><tr><th>x</th><th>f(x)</th><th>f\'(x)</th></tr>';
+        for (let x = -5; x <= 5; x++) {
+          try {
+            const fxVal = compiledOriginal.evaluate({ x });
+            const dfxVal = compiledDerivative.evaluate({ x });
+            tableHTML += `<tr><td>${x}</td><td>${fxVal.toFixed(4)}</td><td>${dfxVal.toFixed(4)}</td></tr>`;
+          } catch {
+            tableHTML += `<tr><td>${x}</td><td>undefined</td><td>undefined</td></tr>`;
+          }
+        }
+        tableHTML += '</table>';
+        tableEl.innerHTML = tableHTML;
+
+        // Gráfica
+        const labels = [], origData = [], derivData = [];
+        for (let x = -10; x <= 10; x += 0.5) {
+          try {
+            labels.push(x);
+            origData.push(compiledOriginal.evaluate({ x }));
+            derivData.push(compiledDerivative.evaluate({ x }));
+          } catch {
+            origData.push(null);
+            derivData.push(null);
+          }
+        }
+
+        new Chart(plotEl, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [
+              {
+                label: 'f(x)',
+                data: origData,
+                borderColor: '#007d8a',
+                fill: false
+              },
+              {
+                label: "f'(x)",
+                data: derivData,
+                borderColor: '#004d4d',
+                borderDash: [5, 5],
+                fill: false
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            plugins: {
+              legend: {
+                position: 'top'
+              },
+              title: {
+                display: true,
+                text: 'Gráfica de f(x) y f\'(x)'
+              }
+            }
+          }
+        });
+
+      } catch (error) {
+        document.getElementById('steps').innerHTML = '<p style="color:red">Error en la función ingresada. Asegúrate de que esté bien escrita.</p>';
+        document.getElementById('result').innerHTML = '';
+        document.getElementById('table').innerHTML = '';
+        document.getElementById('limitResult').innerHTML = '';
+      }
+    });
+  </script>
+</body>
+</html>
